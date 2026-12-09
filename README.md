@@ -1,271 +1,197 @@
-# go-zxc
+<h1 align="center">go-zxc</h1>
 
-[![GitHub go.mod Go version](https://img.shields.io/github/go-mod/go-version/meysam81/go-zxc)](https://github.com/meysam81/go-zxc/blob/main/go.mod)
-[![Go Reference](https://pkg.go.dev/badge/github.com/meysam81/go-zxc.svg)](https://pkg.go.dev/github.com/meysam81/go-zxc)
-[![Go Report Card](https://goreportcard.com/badge/github.com/meysam81/go-zxc?style=flat-square)](https://goreportcard.com/report/github.com/meysam81/go-zxc)
-[![License](https://img.shields.io/badge/license-Apache--2-blue)](LICENSE)
-[![codecov](https://codecov.io/gh/meysam81/go-zxc/graph/badge.svg?token=CJL9KGSWOH)](https://codecov.io/gh/meysam81/go-zxc)
-[![GitHub release](https://img.shields.io/github/v/release/meysam81/go-zxc?style=flat-square)](https://github.com/meysam81/go-zxc/releases)
-[![GitHub Stars](https://img.shields.io/github/stars/meysam81/go-zxc?style=flat-square&logo=github)](https://github.com/meysam81/go-zxc/stargazers)
-[![GitHub Issues](https://img.shields.io/github/issues/meysam81/go-zxc?style=flat-square&logo=github)](https://github.com/meysam81/go-zxc/issues)
+<p align="center">
+  <strong>Go bindings for ZXC, a lossless compressor that is slow to compress and fast to decompress: for data you write once and read many times, such as assets, bundles and firmware. It is a cgo package, so it needs a C compiler.</strong>
+</p>
 
-Go bindings for [ZXC](https://github.com/hellobertrand/zxc), an asymmetric high-performance lossless compression library.
+<p align="center">
+  <a href="https://github.com/meysam81/go-zxc/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/meysam81/go-zxc/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white&style=flat-square"></a>
+  <a href="https://github.com/meysam81/go-zxc/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/meysam81/go-zxc?label=release&logo=github&style=flat-square"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/meysam81/go-zxc?style=flat-square"></a>
+  <a href="https://developer.mend.io/github/meysam81/go-zxc"><img alt="Renovate" src="https://img.shields.io/badge/renovate-enabled-1f8b4c?logo=renovatebot&logoColor=white&style=flat-square"></a>
+  <br>
+  <a href="go.mod"><img alt="Go version" src="https://img.shields.io/github/go-mod/go-version/meysam81/go-zxc?logo=go&logoColor=white&style=flat-square"></a>
+  <a href="https://pkg.go.dev/github.com/meysam81/go-zxc"><img alt="Go reference" src="https://img.shields.io/badge/pkg.go.dev-reference-007d9c?logo=go&logoColor=white&style=flat-square"></a>
+  <a href="#install"><img alt="cgo required" src="https://img.shields.io/badge/cgo-required-informational?style=flat-square"></a>
+  <a href="https://codecov.io/gh/meysam81/go-zxc"><img alt="Coverage" src="https://img.shields.io/codecov/c/github/meysam81/go-zxc?logo=codecov&logoColor=white&style=flat-square"></a>
+</p>
 
-ZXC is designed for "Write Once, Read Many" scenarios where compression speed (build-time) is traded for maximum decompression throughput (run-time). This makes it ideal for content delivery, embedded systems, game assets, firmware, and app bundles.
+Most compressors spend about the same effort in both directions. [ZXC](https://github.com/hellobertrand/zxc)
+does not: it takes more time to compress so that decompressing is cheap. That suits data you
+compress once, at build or release time, and decompress on every read. go-zxc lets a Go program
+use it with one `go get`; the C source is bundled, so there is nothing to install besides a C
+compiler. If you compress data that is read once or never, pick something else.
 
-## Key Features
+ZXC's author publishes decompression benchmarks against LZ4 and zstd, per CPU, in the
+[upstream README](https://github.com/hellobertrand/zxc#benchmarks). Those figures measure the C
+library, not this binding, and this repository does not repeat or reproduce them.
 
-- **+40% faster decompression** than LZ4 on Apple Silicon
-- **+20% faster decompression** than LZ4 on Cloud ARM (Google Axion)
-- **Better compression ratios** than LZ4
-- **Thread-safe** stateless API suitable for concurrent use
-- **Optional checksum** verification for data integrity
-- **Streaming API** for large files with multi-threaded compression/decompression
+## Install
 
-## Installation
-
-```bash
-go get -u github.com/meysam81/go-zxc
+```sh
+go get github.com/meysam81/go-zxc
 ```
 
-**NOTE:**: This package is a CGO wrapper and you MUST have `CGO_ENABLED` set to `1` (default) to build and use it.
+You need a C compiler (gcc or clang) and `CGO_ENABLED=1`, which is the Go default when a compiler
+is on the path. Keep in mind:
 
-## Quick Start
+- With `CGO_ENABLED=0` the package compiles to nothing and your build fails with
+  `undefined: zxc.Compress`.
+- Cross-compiling needs a C cross-compiler for the target. A plain
+  `GOOS=linux GOARCH=arm64 go build` on an amd64 machine fails in `runtime/cgo`.
+- The CI workflow runs the tests on Ubuntu and macOS, with Go 1.21 up to the latest release.
+  Windows is not tested. The commands in this README were run on Linux amd64 with gcc.
 
-### In-Memory Compression
+The module bundles ZXC v0.3.1; `zxc.Version()` returns `0.3.1`. Upstream has released 1.x since.
+
+## Quick start
+
+Compress a byte slice and get it back:
 
 ```go
 package main
 
 import (
-    "fmt"
-    "log"
+	"bytes"
+	"fmt"
+	"log"
 
-    "github.com/meysam81/go-zxc"
+	"github.com/meysam81/go-zxc"
 )
 
 func main() {
-    // Original data
-    data := []byte("Hello, ZXC! This is a sample text for compression.")
+	data := bytes.Repeat([]byte("hello, zxc. "), 1000)
 
-    // Compress with default options
-    compressed, err := zxc.Compress(data, nil)
-    if err != nil {
-        log.Fatal(err)
-    }
+	compressed, err := zxc.Compress(data, nil)
+	if err != nil {
+		log.Fatal(err)
+	}
 
-    fmt.Printf("Original: %d bytes\n", len(data))
-    fmt.Printf("Compressed: %d bytes\n", len(compressed))
+	// Decompress allocates the size you pass, so keep the original size with the compressed bytes.
+	// Passing 0 guesses ten times the compressed size, too small for data this repetitive.
+	restored, err := zxc.Decompress(compressed, len(data), nil)
+	if err != nil {
+		log.Fatal(err)
+	}
 
-    // Decompress
-    decompressed, err := zxc.Decompress(compressed, len(data), nil)
-    if err != nil {
-        log.Fatal(err)
-    }
-
-    fmt.Printf("Decompressed: %s\n", string(decompressed))
+	fmt.Printf("%d -> %d bytes, round trip ok: %v\n", len(data), len(compressed), bytes.Equal(data, restored))
 }
 ```
 
-### Streaming Compression
+Output:
 
-For large files that may not fit in memory, use the streaming API:
+```text
+12000 -> 93 bytes, round trip ok: true
+```
+
+A `nil` options argument means level 3 with a checksum.
+
+## Options
+
+`Compress`, `CompressTo`, `Decompress` and `DecompressTo` take an `*zxc.Options`:
+
+| Field      | Meaning                                                             |
+| ---------- | ------------------------------------------------------------------- |
+| `Level`    | One of the four levels below. Zero means `LevelDefault`.            |
+| `Checksum` | Store a checksum when compressing and verify it when decompressing. |
+
+`Checksum` is on only when you pass `nil` options. A non-nil `Options` with the field left out
+turns it off. `StreamOptions` adds `Threads`, the number of worker threads; zero uses one per CPU
+core.
+
+| Level | Constant        | Intent                               |
+| ----- | --------------- | ------------------------------------ |
+| 2     | `LevelFast`     | Fastest compression, largest output  |
+| 3     | `LevelDefault`  | The default                          |
+| 4     | `LevelBalanced` | Between default and compact          |
+| 5     | `LevelCompact`  | Smallest output, slowest compression |
+
+Any other level returns `ErrInvalidLevel`. On a 117 KB sample of C source, the four levels
+produced 46.9 KB, 39.1 KB, 38.9 KB and 36.5 KB, in that order.
+
+To avoid an allocation, compress into a buffer you own:
 
 ```go
-package main
+opts := &zxc.Options{Level: zxc.LevelCompact, Checksum: true}
 
-import (
-    "log"
-    "os"
-
-    "github.com/meysam81/go-zxc"
-)
-
-func main() {
-    inputFile, err := os.Open("large-file.dat")
-    if err != nil {
-        log.Fatal(err)
-    }
-    defer inputFile.Close()
-
-    outputFile, err := os.Create("large-file.dat.zxc")
-    if err != nil {
-        log.Fatal(err)
-    }
-    defer outputFile.Close()
-
-    opts := &zxc.StreamOptions{
-        Level:    zxc.LevelDefault,
-        Checksum: true,
-        Threads:  0,
-    }
-
-    compressedBytes, err := zxc.StreamCompress(inputFile, outputFile, opts)
-    if err != nil {
-        log.Fatal(err)
-    }
-
-    log.Printf("Compressed %d bytes\n", compressedBytes)
+dst := make([]byte, zxc.CompressBound(len(data)))
+n, err := zxc.CompressTo(dst, data, opts)
+if err != nil {
+	log.Fatal(err)
 }
+compressed := dst[:n]
 ```
 
-## Compression Levels
+`DecompressTo(dst, compressed, opts)` is the matching call and returns the number of bytes
+written.
 
-ZXC provides four compression levels with different trade-offs:
+## Streaming files
 
-| Level | Constant        | Description                                          |
-| ----- | --------------- | ---------------------------------------------------- |
-| 2     | `LevelFast`     | Fastest compression, best for real-time applications |
-| 3     | `LevelDefault`  | Recommended: ratio > LZ4, decode speed > LZ4         |
-| 4     | `LevelBalanced` | Good ratio and decode speed balance                  |
-| 5     | `LevelCompact`  | Highest density, best for storage/firmware/assets    |
+For files too large to hold in memory, `StreamCompress` and `StreamDecompress` copy between two
+`*os.File` values with a multi-threaded pipeline and return the number of bytes written:
 
 ```go
-// Use compact level for maximum compression
-opts := &zxc.Options{
-    Level:    zxc.LevelCompact,
-    Checksum: true,
+in, err := os.Open("big.dat")
+if err != nil {
+	log.Fatal(err)
 }
-compressed, err := zxc.Compress(data, opts)
-```
+defer in.Close()
 
-## API Reference
-
-### Compression
-
-```go
-// Compress data with automatic buffer allocation
-compressed, err := zxc.Compress(data, opts)
-
-// Compress into a pre-allocated buffer
-n, err := zxc.CompressTo(dst, src, opts)
-
-// Calculate maximum compressed size for pre-allocation
-maxSize := zxc.CompressBound(len(data))
-```
-
-### Decompression
-
-```go
-// Decompress with known original size
-decompressed, err := zxc.Decompress(compressed, originalSize, opts)
-
-// Decompress into a pre-allocated buffer
-n, err := zxc.DecompressTo(dst, compressed, opts)
-```
-
-### Streaming Compression
-
-```go
-compressedBytes, err := zxc.StreamCompress(inputFile, outputFile, streamOpts)
-```
-
-Compresses data from the input file to the output file using a multi-threaded streaming pipeline. Designed for large files that may not fit in memory.
-
-### Streaming Decompression
-
-```go
-decompressedBytes, err := zxc.StreamDecompress(inputFile, outputFile, streamOpts)
-```
-
-Decompresses data from the input file to the output file using a multi-threaded streaming pipeline.
-
-### Options
-
-```go
-type Options struct {
-    Level    Level // Compression level (default: LevelDefault)
-    Checksum bool  // Enable checksum (default: true)
+out, err := os.Create("big.dat.zxc")
+if err != nil {
+	log.Fatal(err)
 }
+defer out.Close()
 
-type StreamOptions struct {
-    Level    Level // Compression level (default: LevelDefault)
-    Checksum bool  // Enable checksum (default: true)
-    Threads  int   // Number of worker threads (0 = auto-detect CPU cores)
+n, err := zxc.StreamCompress(in, out, &zxc.StreamOptions{Level: zxc.LevelDefault, Checksum: true})
+if err != nil {
+	log.Fatal(err)
 }
+log.Printf("wrote %d compressed bytes", n)
 ```
 
-## Version
+## API
 
-```go
-version := zxc.Version() // Returns "0.3.0"
-```
-
-## Error Handling
-
-```go
-var (
-    ErrCompression          error
-    ErrDecompression        error
-    ErrBufferTooSmall       error
-    ErrInvalidLevel         error
-    ErrEmptyInput           error
-    ErrStreamNilFile        error
-    ErrStreamOpen           error
-    ErrStreamCompression    error
-    ErrStreamDecompression  error
-)
-```
-
-## Thread Safety
-
-All functions are thread-safe and can be called concurrently from multiple goroutines. The underlying C library uses a stateless design with caller-allocated buffers.
-
-```go
-// Safe for concurrent use
-var wg sync.WaitGroup
-for i := 0; i < 100; i++ {
-    wg.Add(1)
-    go func(data []byte) {
-        defer wg.Done()
-        compressed, _ := zxc.Compress(data, nil)
-        // use compressed...
-    }(data)
-}
-wg.Wait()
-```
+The full reference is on [pkg.go.dev](https://pkg.go.dev/github.com/meysam81/go-zxc). Every
+function can be called from several goroutines at once. Errors are the `Err...` variables in the
+package, for example `ErrDecompression` for corrupt data and
+`ErrBufferTooSmall` for a destination that cannot hold the result; compare them with
+`errors.Is`.
 
 ## Benchmarks
 
-Run benchmarks with:
+`go test -bench=. -benchmem -run '^$'` runs the repository's benchmarks. They compress and
+decompress a 45 KB string that repeats one sentence, so the throughput is far higher than real
+data would give, and they do not compare against any other codec. One run on a desktop AMD
+Ryzen 5 3600 (Linux amd64, gcc), shortened:
 
-```bash
-go test -bench=. -benchmem
+```text
+BenchmarkCompress-12      120583    19725 ns/op   2281.42 MB/s   49152 B/op   1 allocs/op
+BenchmarkDecompress-12     72565    17948 ns/op   2507.21 MB/s   49152 B/op   1 allocs/op
+BenchmarkStreamCompress-12   535  3231969 ns/op    139.23 MB/s     400 B/op   7 allocs/op
 ```
 
-Example results:
+Repeated runs on the same machine differed by nearly a factor of two (2.3 to 4.2 GB/s for
+`BenchmarkCompress`), so treat them as a smoke test, not a
+measurement. Benchmark your own data before you choose a level.
 
-```shell
-$ go test -bench=. -benchmem
-goos: linux
-goarch: amd64
-pkg: github.com/meysam81/go-zxc
-cpu: AMD Ryzen 5 3600 6-Core Processor
-```
+## Other Go options for ZXC
 
-| Benchmark                           | Iterations | Time per Op   | Throughput   | Allocated  | Allocations |
-| ----------------------------------- | ---------- | ------------- | ------------ | ---------- | ----------- |
-| BenchmarkStreamCompress-12          | 544        | 2121956 ns/op | 212.07 MB/s  | 400 B/op   | 7 allocs/op |
-| BenchmarkStreamDecompress-12        | 524        | 2277227 ns/op | 197.61 MB/s  | 336 B/op   | 6 allocs/op |
-| BenchmarkCompress-12                | 138612     | 8934 ns/op    | 5036.80 MB/s | 49152 B/op | 1 allocs/op |
-| BenchmarkDecompress-12              | 107698     | 10726 ns/op   | 4195.44 MB/s | 49152 B/op | 1 allocs/op |
-| BenchmarkCompressLevels/Fast-12     | 164079     | 8745 ns/op    | 5145.94 MB/s | 49152 B/op | 1 allocs/op |
-| BenchmarkCompressLevels/Default-12  | 146947     | 7705 ns/op    | 5840.28 MB/s | 49152 B/op | 1 allocs/op |
-| BenchmarkCompressLevels/Balanced-12 | 161617     | 8235 ns/op    | 5464.67 MB/s | 49152 B/op | 1 allocs/op |
-| BenchmarkCompressLevels/Compact-12  | 138926     | 8285 ns/op    | 5431.42 MB/s | 49152 B/op | 1 allocs/op |
+Upstream ships its own Go binding, `github.com/hellobertrand/zxc/bindings/go`, which also uses
+cgo. Its README lists a community decoder written in pure Go, no cgo,
+[chmike/zxc-go](https://github.com/chmike/zxc-go). This repository has not compared either with this module.
 
-## Use Cases
+## Contributing and security
 
-### In-Memory Compression
-
-Best for small to medium-sized data that fits in memory. Use `Compress` and `Decompress` functions.
-
-### Streaming Compression
-
-Best for large files (hundreds of MB or larger) that may not fit in memory. The streaming API uses a multi-threaded pipeline with asynchronous I/O to maximize throughput. Use `StreamCompress` and `StreamDecompress` functions.
+See [CONTRIBUTING.md](CONTRIBUTING.md) to build and update the bundled C source. Please report
+vulnerabilities privately, as [SECURITY.md](SECURITY.md) describes.
 
 ## License
 
-This project is licensed under the Apache-2.0 License - see the [LICENSE](LICENSE) file for details.
+go-zxc is [Apache-2.0](LICENSE). The bundled ZXC source in `internal/czxc` is Copyright (c) 2025,
+Bertrand Lebonnois, under the BSD 3-Clause license.
 
-The underlying ZXC library is Copyright (c) 2025 Bertrand Lebonnois, also under Apache-2.0.
+---
+
+If go-zxc saved you a build step, a [star](https://github.com/meysam81/go-zxc) helps other people
+find it.
