@@ -175,12 +175,6 @@ Repeated runs on the same machine differed by nearly a factor of two (2.3 to 4.2
 `BenchmarkCompress`), so treat them as a smoke test, not a
 measurement. Benchmark your own data before you choose a level.
 
-## Other Go options for ZXC
-
-Upstream ships its own Go binding, `github.com/hellobertrand/zxc/bindings/go`, which also uses
-cgo. Its README lists a community decoder written in pure Go, no cgo,
-[chmike/zxc-go](https://github.com/chmike/zxc-go). This repository has not compared either with this module.
-
 ## Contributing and security
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) to build and update the bundled C source. Please report
