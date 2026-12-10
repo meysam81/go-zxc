@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.2.3](https://github.com/meysam81/go-zxc/compare/v0.2.2...v0.2.3) (2026-12-10)
+
+
+### Build & Dependencies
+
+* **deps:** update actions/checkout action to v7 ([#17](https://github.com/meysam81/go-zxc/issues/17)) ([3adad92](https://github.com/meysam81/go-zxc/commit/3adad92404f12ddda2ba494868df18a8a703b5d6))
+* **deps:** update actions/setup-go action to v7 ([#18](https://github.com/meysam81/go-zxc/issues/18)) ([5b4ad41](https://github.com/meysam81/go-zxc/commit/5b4ad4130b1c91dc218094b289db661eea5335e0))
+* **deps:** update codecov/codecov-action action to v7 ([#16](https://github.com/meysam81/go-zxc/issues/16)) ([e032d67](https://github.com/meysam81/go-zxc/commit/e032d67aea6edbaaf2c9d50702cba5d6f6e0102c))
+* **deps:** update pre-commit hook reteps/dockerfmt to v1 ([#25](https://github.com/meysam81/go-zxc/issues/25)) ([c2e1863](https://github.com/meysam81/go-zxc/commit/c2e18635eaeb507c8755bcde2ac8893c48f3e866))
+* **deps:** update pre-commit hooks ([#23](https://github.com/meysam81/go-zxc/issues/23)) ([1e308e4](https://github.com/meysam81/go-zxc/commit/1e308e40bdb5ddecc4b8daf18154382eecb1e52a))
+
+
+### CI
+
+* pin actions to commit SHAs, renovate on the shared preset, release-please manifest config ([#19](https://github.com/meysam81/go-zxc/issues/19)) ([0e9f7b8](https://github.com/meysam81/go-zxc/commit/0e9f7b8463104840557235b58eab912e3950aacc))
+
+
+### Documentation
+
+* rewrite the README, add CONTRIBUTING and SECURITY ([#26](https://github.com/meysam81/go-zxc/issues/26)) ([5008ab8](https://github.com/meysam81/go-zxc/commit/5008ab8028d2405e372b3e4b816bd3dab8bfeb68))
+
 ## [0.2.2](https://github.com/meysam81/go-zxc/compare/v0.2.1...v0.2.2) (2025-12-28)
 
 
